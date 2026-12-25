@@ -1,0 +1,126 @@
+--- a/src/AutoRemesher/autoremesher.cpp
++++ b/src/AutoRemesher/autoremesher.cpp
+@@ -72,6 +72,7 @@
+ #include <unordered_map>
+ #include <unordered_set>
+ 
++#include <fstream>
+ namespace AutoRemesher {
+ 
+ namespace {
+@@ -458,6 +459,13 @@
+ #if AUTO_REMESHER_DEBUG
+     std::cerr << "Island[" << islandIndex << "]: Uniformly remeshing on target edge length: " << voxelSize << std::endl;
+ #endif
++    {
++        std::ofstream out("targets.txt", std::ios::app);
++        out.precision(17);
++        out << "island " << islandIndex << " base " << voxelSize << '\n';
++        for (size_t k=0;k<vertices.size();++k)
++            out << k << ' ' << (vertexTargetLengths.empty()?voxelSize:vertexTargetLengths[k]) << '\n';
++    }
+     IsotropicRemesher isotropicRemesher(vertices, triangles);
+     if (nullptr != progressHandler && *progressHandler)
+         isotropicRemesher.setProgressHandler(*progressHandler);
+@@ -626,6 +634,11 @@
+                     context.triangles.push_back(std::move(triangle));
+                 }
+ 
++                {
++                    std::ofstream out("maps.txt", std::ios::app);
++                    for (auto p: oldToNewVertexMap)
++                        out << islandIndex << ' ' << p.second << ' ' << p.first << '\n';
++                }
+                 context.scaling = m_scaling;
+                 context.voxelSize = m_voxelSize;
+                 context.adaptivity = m_adaptivity;
+@@ -690,6 +703,12 @@
+                     auto t1 = std::chrono::high_resolution_clock::now();
+                     *m_resampleTime += std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count();
+ 
++                    {
++                        std::ofstream out("resampled-"+std::to_string(i)+".obj");
++                        out.precision(17);
++                        for (auto v:ctx.vertices) out<<"v "<<v.x()<<' '<<v.y()<<' '<<v.z()<<'\n';
++                        for (auto t:ctx.triangles) out<<"f "<<t[0]+1<<' '<<t[1]+1<<' '<<t[2]+1<<'\n';
++                    }
+                     (*m_islandVertices)[i] = ctx.vertices;
+                     (*m_islandTriangles)[i] = ctx.triangles;
+ 
+@@ -840,6 +859,12 @@
+                         // Save a copy of UVs for the [param] preview overlay
+                         thread.capturedUvs = *uvs;
+                         thread.capturedOriginalUvs = thread.parameterizer->originalTriangleUvs();
++                        std::ofstream out("uv-"+std::to_string(thread.islandIndex)+".txt");
++                        out.precision(17);
++                        for (auto p:{&thread.capturedOriginalUvs, &thread.capturedUvs}) {
++                            out << (p==&thread.capturedUvs?"processed":"original") << '\n';
++                            for (auto &f:*p) for (auto v:f) out<<v.x()<<' '<<v.y()<<'\n';
++                        }
+                     }
+                     // Capture singular vertex positions for the [param] preview
+                     thread.capturedSingularVertices = thread.parameterizer->singularVertexPositions();
+@@ -857,6 +882,10 @@
+                     } else {
+                         thread.capturedExtractedConnections = thread.remesher->extractedConnections();
+                         thread.capturedExtractedConnectionMoved = thread.remesher->extractedConnectionMoved();
++                        std::ofstream out("connections-"+std::to_string(thread.islandIndex)+".txt");
++                        out.precision(17);
++                        for (auto e:thread.capturedExtractedConnections)
++                            out<<e.first.x()<<' '<<e.first.y()<<' '<<e.first.z()<<' '<<e.second.x()<<' '<<e.second.y()<<' '<<e.second.z()<<'\n';
+                     }
+                 }
+                 thread.autoRemesher->updateProgress(thread.islandIndex, 1.0f);
+--- a/src/AutoRemesher/constrainedleastsquares.cpp
++++ b/src/AutoRemesher/constrainedleastsquares.cpp
+@@ -32,6 +32,7 @@
+ #include <cmath>
+ #include <limits>
+ 
++#include <fstream>
+ namespace AutoRemesher {
+ namespace {
+     const size_t noIndex = std::numeric_limits<size_t>::max();
+@@ -329,6 +330,17 @@
+ 
+ bool ConstrainedLeastSquares::solve(std::vector<double>* solution)
+ {
++    {
++        std::ofstream out("systems.txt", std::ios::app);
++        out.precision(17);
++        out<<"system "<<m_variableCount<<' '<<m_energyEquations.size()<<' '<<m_constraintEquations.size()<<'\n';
++        for(auto rows:{&m_energyEquations,&m_constraintEquations})
++            for(auto &eq:*rows) {
++                out<<(rows==&m_energyEquations?"E ":"C ")<<eq.rightHandSide<<' '<<eq.weight;
++                for(auto c:eq.coefficients) out<<' '<<c.first<<' '<<c.second;
++                out<<'\n';
++            }
++    }
+     if (0 == m_variableCount)
+         return false;
+ 
+--- a/src/AutoRemesher/quadparameterizer.cpp
++++ b/src/AutoRemesher/quadparameterizer.cpp
+@@ -32,6 +32,7 @@
+ #include <tbb/blocked_range.h>
+ #include <tbb/parallel_for.h>
+ 
++#include <fstream>
+ namespace AutoRemesher {
+ namespace {
+     Vector3 unit(const Vector3& v, const Vector3& fallback)
+@@ -693,6 +694,14 @@
+     applyCurlCorrection(mesh, normals, rotation, cornerConstraints,
+         faceScaling, scale, 1e-4, &activeScalingU, &activeScalingV, &result->field);
+     const std::vector<char> seam = computeSeam(mesh, rotation);
++    {
++        std::ofstream out("rotations.txt", std::ios::app);
++        out.precision(17);
++        for (size_t i=0;i<rotation.size();++i) {
++            const auto v=result->field[i/3];
++            out << i << ' ' << rotation[i] << ' ' << int(seam[i]) << ' ' << v.x()<<' '<<v.y()<<' '<<v.z()<<'\n';
++        }
++    }
+ 
+     const CoverContext ctx { mesh, result->field, normals, rotation, seam, cornerConstraints,
+         activeScalingU, activeScalingV, faceScaling, scale };
