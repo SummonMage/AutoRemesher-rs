@@ -1,0 +1,12 @@
+[package]
+name = "autoremesher"
+version.workspace = true
+edition.workspace = true
+license = "MIT AND MPL-2.0"
+
+[dependencies]
+nalgebra = "0.33"
+glam.workspace = true
+thiserror.workspace = true
+rayon.workspace = true
+faer = { version = "0.24", default-features = false, features = ["std", "sparse-linalg"] }

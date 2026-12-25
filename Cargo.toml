@@ -1,0 +1,16 @@
+[workspace]
+members = ["crates/*"]
+default-members = ["crates/cli"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+autoremesher = { path = "crates/autoremesher" }
+autoremesher-obj = { path = "crates/obj" }
+glam = "0.30"
+thiserror = "2"
+rayon = "1"
