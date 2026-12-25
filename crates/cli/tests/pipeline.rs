@@ -136,7 +136,7 @@ fn direct_api_rejects_invalid_data_before_work() {
 #[test]
 fn partial_failure_retains_the_good_component() {
     let opts = Options {
-        target_quads: 128,
+        target_quads: 512,
         workers: 2,
         ..Options::default()
     };
@@ -149,4 +149,19 @@ fn partial_failure_retains_the_good_component() {
     assert!(result.islands[0].error.is_none());
     assert!(result.islands[1].error.is_some());
     result.mesh.validate().unwrap();
+
+    let safe = autoremesher::remesh_preserving(&mesh, &opts, &mut ()).unwrap();
+    assert!(safe.islands[0].error.is_none());
+    let tiny = &safe.islands[1];
+    assert!(tiny.error.is_some());
+    assert_eq!(
+        safe.mesh.vertices[tiny.vertices.clone()],
+        mesh.vertices[i..]
+    );
+    assert_eq!(tiny.faces.len(), 1);
+    assert_eq!(
+        safe.mesh.faces[tiny.faces.start],
+        tiny.vertices.clone().collect::<Vec<_>>()
+    );
+    safe.mesh.validate().unwrap();
 }

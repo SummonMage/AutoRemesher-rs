@@ -204,6 +204,26 @@ pub fn remesh(
     options: &Options,
     observer: &mut impl Observer,
 ) -> Result<Output, Error> {
+    run(mesh, options, observer, false)
+}
+
+/// Preserve whole source islands when extraction fails, fragments a surface,
+/// changes its topology, or loses substantial area. Unlike `remesh`, this can
+/// return all triangles. Invalid input is still rejected before solving.
+pub fn remesh_preserving(
+    mesh: &TriMesh,
+    options: &Options,
+    observer: &mut impl Observer,
+) -> Result<Output, Error> {
+    run(mesh, options, observer, true)
+}
+
+fn run(
+    mesh: &TriMesh,
+    options: &Options,
+    observer: &mut impl Observer,
+    preserve: bool,
+) -> Result<Output, Error> {
     let total = Instant::now();
     options.validate()?;
     let mut output = Output::default();
@@ -296,6 +316,9 @@ pub fn remesh(
     let start = Instant::now();
     for mut job in jobs {
         output.stats.accumulate(job.stats);
+        if preserve {
+            crate::preserve::check_island(mesh, &mut job.detail, &mut job.polygons);
+        }
         let v = output.mesh.vertices.len();
         let f = output.mesh.faces.len();
         output.mesh.append(job.polygons);

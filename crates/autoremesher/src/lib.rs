@@ -8,12 +8,13 @@ mod field;
 mod isotropic;
 mod parameter;
 mod polygons;
+mod preserve;
 mod resample;
 mod solver;
 mod topology;
 mod trace;
 mod valence;
-pub use engine::remesh;
+pub use engine::{remesh, remesh_preserving};
 pub use glam::{DVec2 as Vec2, DVec3 as Vec3};
 pub type Triangle = [usize; 3];
 pub type Uvs = [Vec2; 3];
@@ -105,7 +106,8 @@ pub struct Island {
     pub source_vertices: Vec<usize>,
     /// Original triangle IDs in island traversal order.
     pub source_triangles: Vec<usize>,
-    /// Ranges in the merged polygon mesh; empty for failed components.
+    /// Ranges in the merged mesh. With `remesh_preserving`, failed islands
+    /// contain their original triangles and `error` explains the fallback.
     pub vertices: std::ops::Range<usize>,
     pub faces: std::ops::Range<usize>,
     pub error: Option<String>,
