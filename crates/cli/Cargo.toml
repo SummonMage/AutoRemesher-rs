@@ -1,0 +1,17 @@
+[package]
+name = "autoremesher-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "autoremesher"
+path = "src/main.rs"
+
+[dependencies]
+autoremesher.workspace = true
+autoremesher-obj.workspace = true
+clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
